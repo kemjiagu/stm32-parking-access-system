@@ -29,13 +29,6 @@
 /* Private typedef -----------------------------------------------------------*/
 /* USER CODE BEGIN PTD */
 
-
-enum gate_sensor_state
-  {
-	  idle,
-	  car_detected
-  };
-
   typedef enum
   {
 	  access_idle,
@@ -85,8 +78,9 @@ void SystemClock_Config(void);
 static void MX_GPIO_Init(void);
 static void MX_USART2_UART_Init(void);
 /* USER CODE BEGIN PFP */
-
-
+void get_credentials(void);
+void set_access(void);
+void update_output(void);
 
 
 /* USER CODE END PFP */
@@ -98,24 +92,29 @@ static void MX_USART2_UART_Init(void);
  * if they are authorized change the gate state,
  * then move parking entrance servo.
  */
-void set_access()
+void get_credentials()
 {
-
+	entrance_gate.access_state = access_idle;
 	HAL_UART_Transmit(&huart2, (uint8_t*)&scan_prompt, strlen(scan_prompt), HAL_MAX_DELAY);
 	for(uint8_t i = 0;i < 8; i++ )
-	{
-		HAL_UART_Receive(&huart2,(uint8_t*)&user_rfid[i], 1, HAL_MAX_DELAY);
-		if(user_rfid[i] == '\r')
 		{
-			user_rfid[i] = '\0';
-			break;
+			HAL_UART_Receive(&huart2,(uint8_t*)&user_rfid[i], 1, HAL_MAX_DELAY);
+			if(user_rfid[i] == '\r')
+			{
+				user_rfid[i] = '\0';
+				break;
+			}
 		}
-	}
+}
+
+void set_access()
+{
 
 	if(strcmp(user_rfid, rfid_code) == 0)
 	{
 		 entrance_gate.access_state = access_granted;
 		 HAL_UART_Transmit(&huart2, (uint8_t*)&access_granted_msg, strlen(access_granted_msg), HAL_MAX_DELAY);
+
 		 //turn on green led here
 
 	}
@@ -123,8 +122,23 @@ void set_access()
 	{
 		 entrance_gate.access_state = access_denied;
 		 HAL_UART_Transmit(&huart2, (uint8_t*)&access_denied_msg, strlen(access_denied_msg), HAL_MAX_DELAY);
-		 //turn on red led here
 
+		 //turn on red led here
+	}
+}
+
+void update_outputs()
+{
+	if(entrance_gate.access_state ==  access_granted)
+	{
+		HAL_GPIO_WritePin(BB_GREEN_LED_GPIO_Port, BB_GREEN_LED_Pin, GPIO_PIN_SET);
+		HAL_Delay(2000);
+		HAL_GPIO_WritePin(BB_GREEN_LED_GPIO_Port, BB_GREEN_LED_Pin, GPIO_PIN_RESET);
+
+	}
+	else
+	{
+		//turn on red led
 	}
 }
 
@@ -170,9 +184,11 @@ int main(void)
   /* USER CODE BEGIN WHILE */
   while (1)
   {
+	  get_credentials();
 	  set_access();
-    /* USER CODE END WHILE */
+	  update_outputs();
 
+    /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
   }
@@ -278,7 +294,7 @@ static void MX_GPIO_Init(void)
   __HAL_RCC_GPIOB_CLK_ENABLE();
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(LD2_GPIO_Port, LD2_Pin, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(GPIOA, LD2_Pin|BB_GREEN_LED_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pin : B1_Pin */
   GPIO_InitStruct.Pin = B1_Pin;
@@ -286,12 +302,12 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   HAL_GPIO_Init(B1_GPIO_Port, &GPIO_InitStruct);
 
-  /*Configure GPIO pin : LD2_Pin */
-  GPIO_InitStruct.Pin = LD2_Pin;
+  /*Configure GPIO pins : LD2_Pin BB_GREEN_LED_Pin */
+  GPIO_InitStruct.Pin = LD2_Pin|BB_GREEN_LED_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-  HAL_GPIO_Init(LD2_GPIO_Port, &GPIO_InitStruct);
+  HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
 
   /* USER CODE BEGIN MX_GPIO_Init_2 */
 
