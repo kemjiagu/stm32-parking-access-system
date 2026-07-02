@@ -41,6 +41,12 @@
   	AccessState access_state;
   	bool car_detected;
   }ParkingGate;
+
+  typedef struct
+  {
+	  uint8_t cars_inside;
+	  uint8_t max_capacity;
+  }ParkingLot;
 /* USER CODE END PTD */
 
 /* Private define ------------------------------------------------------------*/
@@ -57,19 +63,31 @@
 UART_HandleTypeDef huart2;
 
 /* USER CODE BEGIN PV */
+
 char rfid_code[] = "1234";
 char user_rfid[8];
 char scan_prompt[] = "Enter RFID\r\n";
 char access_granted_msg[] = "Access Granted\r\n";
 char access_denied_msg[] = "Access Denied\r\n";
 char car_dtc_msg[] = "Car detected\r\n";
+char car_entered_msg[] = "A car has entered the lot\r\n";
+char car_exited_msg[] = "A car has exited the lot\r\n";
+char lot_full_msg[] = "The parking lot is at capacity\r\n";
 
 
 ParkingGate entrance_gate = {
 		.access_state = access_idle,
-		.car_detected = true
+		.car_detected = false
 };
 
+ParkingGate exit_gate = {
+		.access_state = access_idle,
+		.car_detected = false
+};
+ParkingLot parking_lot = {
+		.cars_inside = 0,
+		.max_capacity = 5
+};
 
 /* USER CODE END PV */
 
@@ -81,7 +99,9 @@ static void MX_USART2_UART_Init(void);
 void get_credentials(void);
 void set_access(void);
 void update_output(void);
-void detect_car(void);
+void detect_entrance_car(void);
+void detect_exit_car(void);
+void update_parkinglot(void);
 
 
 /* USER CODE END PFP */
@@ -89,10 +109,7 @@ void detect_car(void);
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
 
-/* check if user is authorized to enter
- * if they are authorized change the gate state,
- * then move parking entrance servo.
- */
+
 void get_credentials(void)
 {
 	entrance_gate.access_state = access_idle;
@@ -111,6 +128,14 @@ void get_credentials(void)
 void set_access(void)
 {
 
+	if(parking_lot.cars_inside >= parking_lot.max_capacity)
+	{
+
+		HAL_UART_Transmit(&huart2,(uint8_t*)lot_full_msg, strlen(lot_full_msg), HAL_MAX_DELAY);
+		HAL_UART_Transmit(&huart2, (uint8_t*)&access_denied_msg, strlen(access_denied_msg), HAL_MAX_DELAY);
+		entrance_gate.access_state = access_denied;
+		return;
+	}
 	if(strcmp(user_rfid, rfid_code) == 0)
 	{
 		 entrance_gate.access_state = access_granted;
@@ -123,8 +148,7 @@ void set_access(void)
 	{
 		 entrance_gate.access_state = access_denied;
 		 HAL_UART_Transmit(&huart2, (uint8_t*)&access_denied_msg, strlen(access_denied_msg), HAL_MAX_DELAY);
-
-		 //turn on red led here
+	 //turn on red led here
 	}
 }
 
@@ -143,7 +167,7 @@ void update_outputs(void)
 	}
 }
 
-void detect_car(void)
+void detect_entrance_car(void)
 {
 	if(HAL_GPIO_ReadPin(GPIOC, GPIO_PIN_13) == GPIO_PIN_RESET)
 	{
@@ -153,6 +177,23 @@ void detect_car(void)
 	else
 	{
 		entrance_gate.car_detected = false;
+	}
+}
+
+
+
+void update_parkinglot(void)
+{
+	if(entrance_gate.access_state == access_granted)
+	{
+		parking_lot.cars_inside++;
+		HAL_UART_Transmit(&huart2,(uint8_t*)car_entered_msg, strlen(car_entered_msg), HAL_MAX_DELAY);
+
+	}
+	if(exit_gate.access_state == access_granted)
+	{
+		parking_lot.cars_inside--;
+		HAL_UART_Transmit(&huart2,(uint8_t*)car_exited_msg, strlen(car_exited_msg), HAL_MAX_DELAY);
 	}
 }
 
@@ -198,13 +239,16 @@ int main(void)
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-	  detect_car();
-	  if(entrance_gate.car_detected == true)
-	  {
-	  get_credentials();
-	  set_access();
-	  update_outputs();
-	  }
+	  detect_entrance_car();
+
+		  if(entrance_gate.car_detected == true)
+		  {
+		  get_credentials();
+		  set_access();
+		  update_outputs();
+		  update_parkinglot();
+		  }
+
 
     /* USER CODE END WHILE */
 
