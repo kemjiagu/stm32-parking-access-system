@@ -1,0 +1,25 @@
+# Build output
+Debug/
+Release/
+
+# User local IDE settings
+.settings/
+.metadata/
+
+# Compiled/binary artifacts
+*.o
+*.obj
+*.elf
+*.bin
+*.hex
+*.map
+*.list
+*.su
+*.d
+*.dep
+
+# Logs/temp
+*.log
+*.tmp
+.DS_Store
+Thumbs.db

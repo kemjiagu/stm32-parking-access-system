@@ -40,7 +40,7 @@
   {
   	AccessState access_state;
   	bool car_detected;
-  }EntranceGate;
+  }ParkingGate;
 /* USER CODE END PTD */
 
 /* Private define ------------------------------------------------------------*/
@@ -59,13 +59,13 @@ UART_HandleTypeDef huart2;
 /* USER CODE BEGIN PV */
 char rfid_code[] = "1234";
 char user_rfid[8];
-char scan_prompt[] = "Enter your code";
+char scan_prompt[] = "Enter RFID\r\n";
 char access_granted_msg[] = "Access Granted\r\n";
 char access_denied_msg[] = "Access Denied\r\n";
+char car_dtc_msg[] = "Car detected\r\n";
 
 
-
-EntranceGate entrance_gate = {
+ParkingGate entrance_gate = {
 		.access_state = access_idle,
 		.car_detected = true
 };
@@ -81,6 +81,7 @@ static void MX_USART2_UART_Init(void);
 void get_credentials(void);
 void set_access(void);
 void update_output(void);
+void detect_car(void);
 
 
 /* USER CODE END PFP */
@@ -92,7 +93,7 @@ void update_output(void);
  * if they are authorized change the gate state,
  * then move parking entrance servo.
  */
-void get_credentials()
+void get_credentials(void)
 {
 	entrance_gate.access_state = access_idle;
 	HAL_UART_Transmit(&huart2, (uint8_t*)&scan_prompt, strlen(scan_prompt), HAL_MAX_DELAY);
@@ -107,7 +108,7 @@ void get_credentials()
 		}
 }
 
-void set_access()
+void set_access(void)
 {
 
 	if(strcmp(user_rfid, rfid_code) == 0)
@@ -127,7 +128,7 @@ void set_access()
 	}
 }
 
-void update_outputs()
+void update_outputs(void)
 {
 	if(entrance_gate.access_state ==  access_granted)
 	{
@@ -138,7 +139,20 @@ void update_outputs()
 	}
 	else
 	{
-		//turn on red led
+	//turn on red led
+	}
+}
+
+void detect_car(void)
+{
+	if(HAL_GPIO_ReadPin(GPIOC, GPIO_PIN_13) == GPIO_PIN_RESET)
+	{
+		entrance_gate.car_detected = true;
+		HAL_UART_Transmit(&huart2, (uint8_t*)&car_dtc_msg, strlen(car_dtc_msg), HAL_MAX_DELAY);
+	}
+	else
+	{
+		entrance_gate.car_detected = false;
 	}
 }
 
@@ -184,9 +198,13 @@ int main(void)
   /* USER CODE BEGIN WHILE */
   while (1)
   {
+	  detect_car();
+	  if(entrance_gate.car_detected == true)
+	  {
 	  get_credentials();
 	  set_access();
 	  update_outputs();
+	  }
 
     /* USER CODE END WHILE */
 
