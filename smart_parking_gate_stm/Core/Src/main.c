@@ -60,9 +60,18 @@
 /* USER CODE END PM */
 
 /* Private variables ---------------------------------------------------------*/
+TIM_HandleTypeDef htim2;
+
 UART_HandleTypeDef huart2;
 
 /* USER CODE BEGIN PV */
+
+uint32_t first_capture = 0;
+uint32_t second_capture = 0;
+uint32_t edge_difference = 0;
+uint32_t frequency = 0;
+uint8_t is_first_capture = 1;
+
 
 char rfid_code[] = "1234";
 char user_rfid[8];
@@ -73,6 +82,7 @@ char car_dtc_msg[] = "Car detected\r\n";
 char car_entered_msg[] = "A car has entered the lot\r\n";
 char car_exited_msg[] = "A car has exited the lot\r\n";
 char lot_full_msg[] = "The parking lot is at capacity\r\n";
+
 
 
 ParkingGate entrance_gate = {
@@ -95,6 +105,7 @@ ParkingLot parking_lot = {
 void SystemClock_Config(void);
 static void MX_GPIO_Init(void);
 static void MX_USART2_UART_Init(void);
+static void MX_TIM2_Init(void);
 /* USER CODE BEGIN PFP */
 void get_credentials(void);
 void set_access(void);
@@ -102,7 +113,7 @@ void update_output(void);
 void detect_entrance_car(void);
 void detect_exit_car(void);
 void update_parkinglot(void);
-
+void TIM2_start_IC(void);
 
 /* USER CODE END PFP */
 
@@ -197,6 +208,11 @@ void update_parkinglot(void)
 	}
 }
 
+void TIM2_start_IC(void)
+{
+	HAL_TIM_IC_Start_IT(&htim2, TIM_CHANNEL_1);
+}
+
 /* USER CODE END 0 */
 
 /**
@@ -229,6 +245,7 @@ int main(void)
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
   MX_USART2_UART_Init();
+  MX_TIM2_Init();
   /* USER CODE BEGIN 2 */
 
 
@@ -305,6 +322,64 @@ void SystemClock_Config(void)
 }
 
 /**
+  * @brief TIM2 Initialization Function
+  * @param None
+  * @retval None
+  */
+static void MX_TIM2_Init(void)
+{
+
+  /* USER CODE BEGIN TIM2_Init 0 */
+
+  /* USER CODE END TIM2_Init 0 */
+
+  TIM_ClockConfigTypeDef sClockSourceConfig = {0};
+  TIM_MasterConfigTypeDef sMasterConfig = {0};
+  TIM_IC_InitTypeDef sConfigIC = {0};
+
+  /* USER CODE BEGIN TIM2_Init 1 */
+
+  /* USER CODE END TIM2_Init 1 */
+  htim2.Instance = TIM2;
+  htim2.Init.Prescaler = 83;
+  htim2.Init.CounterMode = TIM_COUNTERMODE_UP;
+  htim2.Init.Period = 4294967295;
+  htim2.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
+  htim2.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_DISABLE;
+  if (HAL_TIM_Base_Init(&htim2) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  sClockSourceConfig.ClockSource = TIM_CLOCKSOURCE_INTERNAL;
+  if (HAL_TIM_ConfigClockSource(&htim2, &sClockSourceConfig) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  if (HAL_TIM_IC_Init(&htim2) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  sMasterConfig.MasterOutputTrigger = TIM_TRGO_RESET;
+  sMasterConfig.MasterSlaveMode = TIM_MASTERSLAVEMODE_DISABLE;
+  if (HAL_TIMEx_MasterConfigSynchronization(&htim2, &sMasterConfig) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  sConfigIC.ICPolarity = TIM_INPUTCHANNELPOLARITY_RISING;
+  sConfigIC.ICSelection = TIM_ICSELECTION_DIRECTTI;
+  sConfigIC.ICPrescaler = TIM_ICPSC_DIV1;
+  sConfigIC.ICFilter = 0;
+  if (HAL_TIM_IC_ConfigChannel(&htim2, &sConfigIC, TIM_CHANNEL_1) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  /* USER CODE BEGIN TIM2_Init 2 */
+
+  /* USER CODE END TIM2_Init 2 */
+
+}
+
+/**
   * @brief USART2 Initialization Function
   * @param None
   * @retval None
@@ -377,6 +452,32 @@ static void MX_GPIO_Init(void)
 }
 
 /* USER CODE BEGIN 4 */
+
+void HAL_TIM_IC_CaptureCallback(TIM_HandleTypeDef *htim)
+{
+	if(htim->Instance == TIM2 && htim->Channel == HAL_TIM_ACTIVE_CHANNEL_1)
+	{
+		if(is_first_capture == 1)
+		{
+			first_capture = HAL_TIM_ReadCapturedValue(htim, TIM_CHANNEL_1);
+			is_first_capture = 0;
+			__HAL_TIM_SET_CAPTUREPOLARITY(htim, TIM_CHANNEL_1, TIM_INPUTCHANNELPOLARITY_FALLING);
+		}
+		else
+		{
+			second_capture = HAL_TIM_ReadCapturedValue(htim, TIM_CHANNEL_1);
+			if(second_capture >= first_capture)
+			{
+			edge_difference = second_capture - first_capture;
+			}else
+			{
+				edge_difference = htim2.Init.Period - (first_capture + second_capture);
+			}
+			is_first_capture = 1;
+			__HAL_TIM_SET_CAPTUREPOLARITY(htim, TIM_CHANNEL_1, TIM_INPUTCHANNELPOLARITY_RISING);
+		}
+	}
+}
 
 /* USER CODE END 4 */
 
