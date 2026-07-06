@@ -113,7 +113,7 @@ static void MX_TIM2_Init(void);
 void get_credentials(void);
 void set_access(void);
 void update_output(void);
-void detect_entrance_car(void);
+void detect_car(ParkingGate gate);
 void detect_exit_car(void);
 void update_parkinglot(void);
 void delay_us(uint16_t us);
@@ -182,17 +182,24 @@ void update_outputs(void)
 	}
 }
 
-void detect_entrance_car(void)
+void detect_car(ParkingGate gate)
 {
-	if(HAL_GPIO_ReadPin(GPIOC, GPIO_PIN_13) == GPIO_PIN_RESET)
+	uint8_t close_count = 0;
+	get_distance();
+	for(int i = 0; i < 5; i++)
 	{
-		entrance_gate.car_detected = true;
-		HAL_UART_Transmit(&huart2, (uint8_t*)&car_dtc_msg, strlen(car_dtc_msg), HAL_MAX_DELAY);
+		if(sr04_distance < 15)
+		{
+			close_count++;
+		}
 	}
-	else
+	if(close_count >= 3)
 	{
-		entrance_gate.car_detected = false;
+		gate.car_detected = true;
+		HAL_UART_Transmit(&huart2, (uint8_t*)car_dtc_msg, strlen(car_dtc_msg), HAL_MAX_DELAY);
 	}
+
+
 }
 
 
@@ -228,7 +235,7 @@ void hc_sr04_trigger(void)
 	delay_us(10);
 	HAL_GPIO_WritePin(SR04_TRIGGER_GPIO_Port, SR04_TRIGGER_Pin, GPIO_PIN_RESET);
 	HAL_UART_Transmit(&huart2,(uint8_t*)sr04_trig_msg, strlen(sr04_trig_msg), HAL_MAX_DELAY);
-	HAL_Delay(2000);
+	HAL_Delay(60);
 
 }
 
@@ -286,9 +293,9 @@ HAL_TIM_IC_Start_IT(&htim2, TIM_CHANNEL_1);
   {
 
 
-	  detect_entrance_car();
+
 	  hc_sr04_trigger();
-	  get_distance();
+	  detect_car(entrance_gate);
 
 		  if(entrance_gate.car_detected == true)
 		  {
