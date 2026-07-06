@@ -23,7 +23,7 @@
 /* USER CODE BEGIN Includes */
 #include <stdbool.h>
 #include <string.h>
-
+#include <stdio.h>
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -71,6 +71,7 @@ uint32_t second_capture = 0;
 uint32_t edge_difference = 0;
 uint32_t frequency = 0;
 uint8_t is_first_capture = 1;
+uint32_t sr04_distance = 0;
 
 
 char rfid_code[] = "1234";
@@ -83,6 +84,7 @@ char car_entered_msg[] = "A car has entered the lot\r\n";
 char car_exited_msg[] = "A car has exited the lot\r\n";
 char lot_full_msg[] = "The parking lot is at capacity\r\n";
 char sr04_trig_msg[] = "Trigger sent\r\n";
+char distance_msg[40];
 
 
 
@@ -116,6 +118,7 @@ void detect_exit_car(void);
 void update_parkinglot(void);
 void delay_us(uint16_t us);
 void hc_sr04_trigger(void);
+void get_distance(void);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -229,7 +232,13 @@ void hc_sr04_trigger(void)
 
 }
 
+void get_distance(void)
+{
+	sr04_distance = edge_difference / 58;
+	snprintf(distance_msg, sizeof(distance_msg), "Distance: %lu cm\r\n", sr04_distance);
 
+	HAL_UART_Transmit(&huart2, (uint8_t*)distance_msg, strlen(distance_msg), HAL_MAX_DELAY);
+}
 
 /* USER CODE END 0 */
 
@@ -279,6 +288,7 @@ HAL_TIM_IC_Start_IT(&htim2, TIM_CHANNEL_1);
 
 	  detect_entrance_car();
 	  hc_sr04_trigger();
+	  get_distance();
 
 		  if(entrance_gate.car_detected == true)
 		  {
@@ -477,6 +487,9 @@ static void MX_GPIO_Init(void)
 
 void HAL_TIM_IC_CaptureCallback(TIM_HandleTypeDef *htim)
 {
+	//char interrupt_msg[] = "interrupt hit";
+	//HAL_UART_Transmit(&huart2,(uint8_t*)interrupt_msg, strlen(interrupt_msg), HAL_MAX_DELAY);
+
 	if(htim->Instance == TIM2 && htim->Channel == HAL_TIM_ACTIVE_CHANNEL_1)
 	{
 		if(is_first_capture == 1)
