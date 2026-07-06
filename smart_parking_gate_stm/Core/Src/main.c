@@ -82,6 +82,7 @@ char car_dtc_msg[] = "Car detected\r\n";
 char car_entered_msg[] = "A car has entered the lot\r\n";
 char car_exited_msg[] = "A car has exited the lot\r\n";
 char lot_full_msg[] = "The parking lot is at capacity\r\n";
+char sr04_trig_msg[] = "Trigger sent\r\n";
 
 
 
@@ -113,8 +114,8 @@ void update_output(void);
 void detect_entrance_car(void);
 void detect_exit_car(void);
 void update_parkinglot(void);
-void TIM2_start_IC(void);
-
+void delay_us(uint16_t us);
+void hc_sr04_trigger(void);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -208,10 +209,27 @@ void update_parkinglot(void)
 	}
 }
 
-void TIM2_start_IC(void)
+
+
+void delay_us(uint16_t us)
 {
-	HAL_TIM_IC_Start_IT(&htim2, TIM_CHANNEL_1);
+	__HAL_TIM_SET_COUNTER(&htim2, 0);
+	while(__HAL_TIM_GET_COUNTER(&htim2) < us);
 }
+
+void hc_sr04_trigger(void)
+{
+	HAL_GPIO_WritePin(SR04_TRIGGER_GPIO_Port, SR04_TRIGGER_Pin, GPIO_PIN_RESET);
+	delay_us(2);
+	HAL_GPIO_WritePin(SR04_TRIGGER_GPIO_Port, SR04_TRIGGER_Pin, GPIO_PIN_SET);
+	delay_us(10);
+	HAL_GPIO_WritePin(SR04_TRIGGER_GPIO_Port, SR04_TRIGGER_Pin, GPIO_PIN_RESET);
+	HAL_UART_Transmit(&huart2,(uint8_t*)sr04_trig_msg, strlen(sr04_trig_msg), HAL_MAX_DELAY);
+	HAL_Delay(2000);
+
+}
+
+
 
 /* USER CODE END 0 */
 
@@ -246,17 +264,21 @@ int main(void)
   MX_GPIO_Init();
   MX_USART2_UART_Init();
   MX_TIM2_Init();
+
   /* USER CODE BEGIN 2 */
 
-
-
+HAL_TIM_Base_Start(&htim2);
+HAL_TIM_IC_Start_IT(&htim2, TIM_CHANNEL_1);
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
   {
+
+
 	  detect_entrance_car();
+	  hc_sr04_trigger();
 
 		  if(entrance_gate.car_detected == true)
 		  {
@@ -431,7 +453,7 @@ static void MX_GPIO_Init(void)
   __HAL_RCC_GPIOB_CLK_ENABLE();
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(GPIOA, LD2_Pin|BB_GREEN_LED_Pin, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(GPIOA, SR04_TRIGGER_Pin|LD2_Pin|BB_GREEN_LED_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pin : B1_Pin */
   GPIO_InitStruct.Pin = B1_Pin;
@@ -439,8 +461,8 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   HAL_GPIO_Init(B1_GPIO_Port, &GPIO_InitStruct);
 
-  /*Configure GPIO pins : LD2_Pin BB_GREEN_LED_Pin */
-  GPIO_InitStruct.Pin = LD2_Pin|BB_GREEN_LED_Pin;
+  /*Configure GPIO pins : SR04_TRIGGER_Pin LD2_Pin BB_GREEN_LED_Pin */
+  GPIO_InitStruct.Pin = SR04_TRIGGER_Pin|LD2_Pin|BB_GREEN_LED_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
