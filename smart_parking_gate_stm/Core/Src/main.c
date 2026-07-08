@@ -67,11 +67,15 @@ UART_HandleTypeDef huart2;
 
 /* USER CODE BEGIN PV */
 
-uint32_t first_capture = 0;
-uint32_t second_capture = 0;
-uint32_t edge_difference = 0;
+uint32_t entr_first_capture = 0;
+uint32_t entr_second_capture = 0;
+uint32_t exit_first_capture = 0;
+uint32_t exit_second_capture = 0;
+uint32_t entr_edge_difference = 0;
+uint32_t exit_edge_difference = 0;
 uint32_t frequency = 0;
-uint8_t is_first_capture = 1;
+uint8_t is_entr_first_cap = 1;
+uint8_t is_exit_first_cap = 1;
 uint32_t sr04_distance = 0;
 
 
@@ -249,7 +253,7 @@ void hc_sr04_trigger(void)
 
 void get_distance(void)
 {
-	sr04_distance = edge_difference / 58;
+	sr04_distance = entr_edge_difference / 58;
 	snprintf(distance_msg, sizeof(distance_msg), "Distance: %lu cm\r\n", sr04_distance);
 	//HAL_UART_Transmit(&huart2, (uint8_t*)distance_msg, strlen(distance_msg), HAL_MAX_DELAY);
 }
@@ -291,7 +295,9 @@ int main(void)
   /* USER CODE BEGIN 2 */
 HAL_TIM_Base_Start(&htim2);
 HAL_TIM_IC_Start_IT(&htim2, TIM_CHANNEL_1);
+HAL_TIM_IC_Start_IT(&htim2, TIM_CHANNEL_2);
 HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_1);
+
 void move_gate(TIM_HandleTypeDef* htim, uint32_t ccr_value)
 {
 	htim->Instance->CCR1 = ccr_value;
@@ -315,9 +321,12 @@ void move_gate(TIM_HandleTypeDef* htim, uint32_t ccr_value)
 		  HAL_UART_Transmit(&huart2, (uint8_t*)car_dtc_msg, strlen(car_dtc_msg), HAL_MAX_DELAY);
 		  get_credentials();
 		  set_access();
-		  move_gate(&htim1, 2000);
-		  HAL_Delay(2000);
-		  move_gate(&htim1, 1500);
+			  if(entrance_gate.access_state == true)
+			  {
+			  move_gate(&htim1, 2000);
+			  HAL_Delay(2000);
+			  move_gate(&htim1, 1500);
+			  }
 		  //update_outputs();
 		  update_parkinglot();
 		  }
@@ -505,6 +514,10 @@ static void MX_TIM2_Init(void)
   {
     Error_Handler();
   }
+  if (HAL_TIM_IC_ConfigChannel(&htim2, &sConfigIC, TIM_CHANNEL_2) != HAL_OK)
+  {
+    Error_Handler();
+  }
   /* USER CODE BEGIN TIM2_Init 2 */
 
   /* USER CODE END TIM2_Init 2 */
@@ -592,27 +605,55 @@ void HAL_TIM_IC_CaptureCallback(TIM_HandleTypeDef *htim)
 
 	if(htim->Instance == TIM2 && htim->Channel == HAL_TIM_ACTIVE_CHANNEL_1)
 	{
-		if(is_first_capture == 1)
+		if(is_entr_first_cap == 1)
 		{
-			first_capture = HAL_TIM_ReadCapturedValue(htim, TIM_CHANNEL_1);
-			is_first_capture = 0;
+			entr_first_capture = HAL_TIM_ReadCapturedValue(htim, TIM_CHANNEL_1);
+			is_entr_first_cap = 0;
 			__HAL_TIM_SET_CAPTUREPOLARITY(htim, TIM_CHANNEL_1, TIM_INPUTCHANNELPOLARITY_FALLING);
 		}
 		else
 		{
-			second_capture = HAL_TIM_ReadCapturedValue(htim, TIM_CHANNEL_1);
-			if(second_capture >= first_capture)
+			entr_second_capture = HAL_TIM_ReadCapturedValue(htim, TIM_CHANNEL_1);
+			if(entr_second_capture >= entr_first_capture)
 			{
-			edge_difference = second_capture - first_capture;
+			entr_edge_difference = entr_second_capture - entr_first_capture;
 			}else
 			{
-				edge_difference = htim2.Init.Period - (first_capture + second_capture);
+				entr_edge_difference = htim->Init.Period - (entr_first_capture + entr_second_capture);
 			}
-			is_first_capture = 1;
+			is_entr_first_cap = 1;
 			__HAL_TIM_SET_CAPTUREPOLARITY(htim, TIM_CHANNEL_1, TIM_INPUTCHANNELPOLARITY_RISING);
 		}
 	}
+	else if(htim->Instance == TIM2 && htim->Channel == HAL_TIM_ACTIVE_CHANNEL_2)
+	{
+		if(is_exit_first_cap == 1)
+		{
+			exit_first_capture = HAL_TIM_ReadCapturedValue(htim, TIM_CHANNEL_2);
+		__HAL_TIM_SET_CAPTUREPOLARITY(htim, TIM_CHANNEL_2, TIM_INPUTCHANNELPOLARITY_FALLING);
+			is_exit_first_cap = 0;
+
+		}
+		else
+		{
+			exit_second_capture = HAL_TIM_ReadCapturedValue(htim, TIM_CHANNEL_2);
+
+			if(exit_second_capture >= exit_first_capture)
+			{
+				exit_edge_difference = exit_second_capture - exit_first_capture;
+			}
+			else
+			{
+				exit_edge_difference = htim->Init.Period - (exit_second_capture + exit_first_capture);
+			}
+			__HAL_TIM_SET_CAPTUREPOLARITY(htim, TIM_CHANNEL_2, TIM_INPUTCHANNELPOLARITY_RISING);
+			is_exit_first_cap = 1;
+		}
+	}
 }
+
+
+
 
 /* USER CODE END 4 */
 
