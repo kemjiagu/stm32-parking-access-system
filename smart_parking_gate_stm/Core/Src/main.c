@@ -156,9 +156,10 @@ void get_credentials(void)
 void set_access(void)
 {
 
+	get_credentials();
+
 	if(parking_lot.cars_inside >= parking_lot.max_capacity)
 	{
-
 		HAL_UART_Transmit(&huart2,(uint8_t*)lot_full_msg, strlen(lot_full_msg), HAL_MAX_DELAY);
 		HAL_UART_Transmit(&huart2, (uint8_t*)&access_denied_msg, strlen(access_denied_msg), HAL_MAX_DELAY);
 		entrance_gate.access_state = access_denied;
@@ -304,7 +305,8 @@ void move_gate(TIM_HandleTypeDef* htim, uint32_t ccr_value)
   {
 
 
-
+	  entrance_gate.access_state = access_idle;
+	  exit_gate.access_state = access_idle;
 	  hc_sr04_trigger(ENTR_SR04_TRIG_GPIO_Port, ENTR_SR04_TRIG_Pin);
 	  hc_sr04_trigger(EXIT_SR04_TRIG_GPIO_Port, EXIT_SR04_TRIG_Pin);
 	  detect_car(&entrance_gate);
@@ -313,9 +315,8 @@ void move_gate(TIM_HandleTypeDef* htim, uint32_t ccr_value)
 		  if(entrance_gate.car_detected == true)
 		  {
 		  HAL_UART_Transmit(&huart2, (uint8_t*)entr_dtc_msg, strlen(entr_dtc_msg), HAL_MAX_DELAY);
-		  get_credentials();
 		  set_access();
-			  if(entrance_gate.access_state == true)
+			  if(entrance_gate.access_state == access_granted)
 			  {
 			  move_gate(&htim1, 2000);
 			  HAL_Delay(3000);
@@ -327,8 +328,10 @@ void move_gate(TIM_HandleTypeDef* htim, uint32_t ccr_value)
 
 		  if(exit_gate.car_detected == true)
 		  {
+
 			  HAL_UART_Transmit(&huart2, (uint8_t*)exit_dtc_msg, strlen(exit_dtc_msg), HAL_MAX_DELAY);
-			  HAL_Delay(3000);
+			  HAL_Delay(1500);
+			  exit_gate.access_state = access_granted;
 			  update_occupancy();
 		  }
 
