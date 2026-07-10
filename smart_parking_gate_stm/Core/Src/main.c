@@ -40,6 +40,8 @@
   {
   	AccessState access_state;
   	bool car_detected;
+  	uint32_t sr04_distance;
+  	uint32_t edge_difference;
   }ParkingGate;
 
   typedef struct
@@ -71,12 +73,10 @@ uint32_t entr_first_capture = 0;
 uint32_t entr_second_capture = 0;
 uint32_t exit_first_capture = 0;
 uint32_t exit_second_capture = 0;
-uint32_t entr_edge_difference = 0;
-uint32_t exit_edge_difference = 0;
 uint32_t frequency = 0;
 uint8_t is_entr_first_cap = 1;
 uint8_t is_exit_first_cap = 1;
-uint32_t sr04_distance = 0;
+
 
 
 char rfid_code[] = "1234";
@@ -84,7 +84,8 @@ char user_rfid[8];
 char scan_prompt[] = "Enter RFID\r\n";
 char access_granted_msg[] = "Access Granted\r\n";
 char access_denied_msg[] = "Access Denied\r\n";
-char car_dtc_msg[] = "Car detected\r\n";
+char entr_dtc_msg[] = "Car detected at entrance\r\n";
+char exit_dtc_msg[] = "Car detected at exit\r\n";
 char car_entered_msg[] = "A car has entered the lot\r\n";
 char car_exited_msg[] = "A car has exited the lot\r\n";
 char lot_full_msg[] = "The parking lot is at capacity\r\n";
@@ -93,14 +94,20 @@ char distance_msg[40];
 
 
 
+
 ParkingGate entrance_gate = {
 		.access_state = access_idle,
-		.car_detected = false
+		.car_detected = false,
+		.sr04_distance = 0,
+		.edge_difference = 0
+
 };
 
 ParkingGate exit_gate = {
 		.access_state = access_idle,
-		.car_detected = false
+		.car_detected = false,
+		.sr04_distance = 0,
+		.edge_difference = 0
 };
 ParkingLot parking_lot = {
 		.cars_inside = 0,
@@ -121,10 +128,10 @@ void set_access(void);
 void update_output(void);
 void detect_car(ParkingGate* gate);
 void move_gate(TIM_HandleTypeDef* htim);
-void update_parkinglot(void);
+void update_occupancy(void);
 void delay_us(uint16_t us);
-void hc_sr04_trigger(void);
-void get_distance(void);
+void hc_sr04_trigger(GPIO_TypeDef* gpio_port, uint16_t gpio_pin);
+void get_distance(ParkingGate* gate);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -173,20 +180,6 @@ void set_access(void)
 	}
 }
 
-void update_outputs(void)
-{
-	if(entrance_gate.access_state ==  access_granted)
-	{
-		HAL_GPIO_WritePin(BB_GREEN_LED_GPIO_Port, BB_GREEN_LED_Pin, GPIO_PIN_SET);
-		HAL_Delay(2000);
-		HAL_GPIO_WritePin(BB_GREEN_LED_GPIO_Port, BB_GREEN_LED_Pin, GPIO_PIN_RESET);
-
-	}
-	else
-	{
-	//turn on red led
-	}
-}
 
 void detect_car(ParkingGate* gate)
 {
@@ -194,11 +187,10 @@ void detect_car(ParkingGate* gate)
 
 	for(int i = 0; i < 5; i++)
 	{
-		get_distance();
-		if(sr04_distance < 15)
+		get_distance(gate);
+		if(gate->sr04_distance < 15)
 		{
 			close_count++;
-
 		}
 	}
 	if(close_count >= 3)
@@ -216,7 +208,7 @@ void detect_car(ParkingGate* gate)
 
 
 
-void update_parkinglot(void)
+void update_occupancy(void)
 {
 	if(entrance_gate.access_state == access_granted)
 	{
@@ -239,22 +231,22 @@ void delay_us(uint16_t us)
 	while(__HAL_TIM_GET_COUNTER(&htim2) < us);
 }
 
-void hc_sr04_trigger(void)
+void hc_sr04_trigger(GPIO_TypeDef* gpio_port, uint16_t gpio_pin)
 {
-	HAL_GPIO_WritePin(SR04_TRIGGER_GPIO_Port, SR04_TRIGGER_Pin, GPIO_PIN_RESET);
+	HAL_GPIO_WritePin(gpio_port, gpio_pin, GPIO_PIN_RESET);
 	delay_us(2);
-	HAL_GPIO_WritePin(SR04_TRIGGER_GPIO_Port, SR04_TRIGGER_Pin, GPIO_PIN_SET);
+	HAL_GPIO_WritePin(gpio_port, gpio_pin, GPIO_PIN_SET);
 	delay_us(10);
-	HAL_GPIO_WritePin(SR04_TRIGGER_GPIO_Port, SR04_TRIGGER_Pin, GPIO_PIN_RESET);
+	HAL_GPIO_WritePin(gpio_port, gpio_pin, GPIO_PIN_RESET);
 	//HAL_UART_Transmit(&huart2,(uint8_t*)sr04_trig_msg, strlen(sr04_trig_msg), HAL_MAX_DELAY);
 	HAL_Delay(60);
 
 }
 
-void get_distance(void)
+void get_distance(ParkingGate* gate)
 {
-	sr04_distance = entr_edge_difference / 58;
-	snprintf(distance_msg, sizeof(distance_msg), "Distance: %lu cm\r\n", sr04_distance);
+	gate->sr04_distance = gate->edge_difference / 58;
+	snprintf(distance_msg, sizeof(distance_msg), "Distance: %lu cm\r\n", entrance_gate.sr04_distance);
 	//HAL_UART_Transmit(&huart2, (uint8_t*)distance_msg, strlen(distance_msg), HAL_MAX_DELAY);
 }
 
@@ -313,25 +305,32 @@ void move_gate(TIM_HandleTypeDef* htim, uint32_t ccr_value)
 
 
 
-	  hc_sr04_trigger();
+	  hc_sr04_trigger(ENTR_SR04_TRIG_GPIO_Port, ENTR_SR04_TRIG_Pin);
+	  hc_sr04_trigger(EXIT_SR04_TRIG_GPIO_Port, EXIT_SR04_TRIG_Pin);
 	  detect_car(&entrance_gate);
+	  detect_car(&exit_gate);
 
 		  if(entrance_gate.car_detected == true)
 		  {
-		  HAL_UART_Transmit(&huart2, (uint8_t*)car_dtc_msg, strlen(car_dtc_msg), HAL_MAX_DELAY);
+		  HAL_UART_Transmit(&huart2, (uint8_t*)entr_dtc_msg, strlen(entr_dtc_msg), HAL_MAX_DELAY);
 		  get_credentials();
 		  set_access();
 			  if(entrance_gate.access_state == true)
 			  {
 			  move_gate(&htim1, 2000);
-			  HAL_Delay(2000);
+			  HAL_Delay(3000);
 			  move_gate(&htim1, 1500);
 			  }
 		  //update_outputs();
-		  update_parkinglot();
+		  update_occupancy();
 		  }
 
-
+		  if(exit_gate.car_detected == true)
+		  {
+			  HAL_UART_Transmit(&huart2, (uint8_t*)exit_dtc_msg, strlen(exit_dtc_msg), HAL_MAX_DELAY);
+			  HAL_Delay(3000);
+			  update_occupancy();
+		  }
 
     /* USER CODE END WHILE */
 
@@ -576,7 +575,7 @@ static void MX_GPIO_Init(void)
   __HAL_RCC_GPIOB_CLK_ENABLE();
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(GPIOA, SR04_TRIGGER_Pin|LD2_Pin|BB_GREEN_LED_Pin, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(GPIOA, ENTR_SR04_TRIG_Pin|LD2_Pin|EXIT_SR04_TRIG_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pin : B1_Pin */
   GPIO_InitStruct.Pin = B1_Pin;
@@ -584,8 +583,8 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   HAL_GPIO_Init(B1_GPIO_Port, &GPIO_InitStruct);
 
-  /*Configure GPIO pins : SR04_TRIGGER_Pin LD2_Pin BB_GREEN_LED_Pin */
-  GPIO_InitStruct.Pin = SR04_TRIGGER_Pin|LD2_Pin|BB_GREEN_LED_Pin;
+  /*Configure GPIO pins : ENTR_SR04_TRIG_Pin LD2_Pin EXIT_SR04_TRIG_Pin */
+  GPIO_InitStruct.Pin = ENTR_SR04_TRIG_Pin|LD2_Pin|EXIT_SR04_TRIG_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
@@ -616,10 +615,10 @@ void HAL_TIM_IC_CaptureCallback(TIM_HandleTypeDef *htim)
 			entr_second_capture = HAL_TIM_ReadCapturedValue(htim, TIM_CHANNEL_1);
 			if(entr_second_capture >= entr_first_capture)
 			{
-			entr_edge_difference = entr_second_capture - entr_first_capture;
+			entrance_gate.edge_difference = entr_second_capture - entr_first_capture;
 			}else
 			{
-				entr_edge_difference = htim->Init.Period - (entr_first_capture + entr_second_capture);
+				entrance_gate.edge_difference = htim->Init.Period - (entr_first_capture + entr_second_capture);
 			}
 			is_entr_first_cap = 1;
 			__HAL_TIM_SET_CAPTUREPOLARITY(htim, TIM_CHANNEL_1, TIM_INPUTCHANNELPOLARITY_RISING);
@@ -640,11 +639,11 @@ void HAL_TIM_IC_CaptureCallback(TIM_HandleTypeDef *htim)
 
 			if(exit_second_capture >= exit_first_capture)
 			{
-				exit_edge_difference = exit_second_capture - exit_first_capture;
+				exit_gate.edge_difference = exit_second_capture - exit_first_capture;
 			}
 			else
 			{
-				exit_edge_difference = htim->Init.Period - (exit_second_capture + exit_first_capture);
+				exit_gate.edge_difference = htim->Init.Period - (exit_second_capture + exit_first_capture);
 			}
 			__HAL_TIM_SET_CAPTUREPOLARITY(htim, TIM_CHANNEL_2, TIM_INPUTCHANNELPOLARITY_RISING);
 			is_exit_first_cap = 1;
