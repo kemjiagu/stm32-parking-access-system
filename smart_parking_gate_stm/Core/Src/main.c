@@ -290,11 +290,14 @@ HAL_TIM_Base_Start(&htim2);
 HAL_TIM_IC_Start_IT(&htim2, TIM_CHANNEL_1);
 HAL_TIM_IC_Start_IT(&htim2, TIM_CHANNEL_2);
 HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_1);
+HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_2);
 
-void move_gate(TIM_HandleTypeDef* htim, uint32_t ccr_value)
+void move_gate(TIM_HandleTypeDef* htim,uint32_t channel, uint32_t ccr_value)
 {
-	htim->Instance->CCR1 = ccr_value;
+	__HAL_TIM_SET_COMPARE(htim,channel,ccr_value);
 }
+
+
 
 
   /* USER CODE END 2 */
@@ -318,9 +321,9 @@ void move_gate(TIM_HandleTypeDef* htim, uint32_t ccr_value)
 		  set_access();
 			  if(entrance_gate.access_state == access_granted)
 			  {
-			  move_gate(&htim1, 2000);
+			  move_gate(&htim1,TIM_CHANNEL_1, 2000);
 			  HAL_Delay(3000);
-			  move_gate(&htim1, 1500);
+			  move_gate(&htim1,TIM_CHANNEL_1, 1500);
 			  }
 		  //update_outputs();
 		  update_occupancy();
@@ -332,6 +335,9 @@ void move_gate(TIM_HandleTypeDef* htim, uint32_t ccr_value)
 			  HAL_UART_Transmit(&huart2, (uint8_t*)exit_dtc_msg, strlen(exit_dtc_msg), HAL_MAX_DELAY);
 			  HAL_Delay(1500);
 			  exit_gate.access_state = access_granted;
+			  move_gate(&htim1, TIM_CHANNEL_2, 2000);
+			  HAL_Delay(3000);
+			  move_gate(&htim1, TIM_CHANNEL_2, 1500);
 			  update_occupancy();
 		  }
 
@@ -443,6 +449,11 @@ static void MX_TIM1_Init(void)
   sConfigOC.OCIdleState = TIM_OCIDLESTATE_RESET;
   sConfigOC.OCNIdleState = TIM_OCNIDLESTATE_RESET;
   if (HAL_TIM_PWM_ConfigChannel(&htim1, &sConfigOC, TIM_CHANNEL_1) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  sConfigOC.Pulse = 0;
+  if (HAL_TIM_PWM_ConfigChannel(&htim1, &sConfigOC, TIM_CHANNEL_2) != HAL_OK)
   {
     Error_Handler();
   }

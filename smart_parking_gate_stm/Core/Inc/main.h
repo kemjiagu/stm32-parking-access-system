@@ -75,6 +75,10 @@ void Error_Handler(void);
 #define LD2_GPIO_Port GPIOA
 #define EXIT_SR04_TRIG_Pin GPIO_PIN_6
 #define EXIT_SR04_TRIG_GPIO_Port GPIOA
+#define ENTR_PWM_Pin GPIO_PIN_8
+#define ENTR_PWM_GPIO_Port GPIOA
+#define EXIT_PWM_Pin GPIO_PIN_9
+#define EXIT_PWM_GPIO_Port GPIOA
 #define TMS_Pin GPIO_PIN_13
 #define TMS_GPIO_Port GPIOA
 #define TCK_Pin GPIO_PIN_14
