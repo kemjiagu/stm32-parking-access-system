@@ -140,7 +140,6 @@ void get_distance(ParkingGate* gate);
 
 void get_credentials(void)
 {
-	entrance_gate.access_state = access_idle;
 	HAL_UART_Transmit(&huart2, (uint8_t*)&scan_prompt, strlen(scan_prompt), HAL_MAX_DELAY);
 	for(uint8_t i = 0;i < 8; i++ )
 		{
@@ -213,14 +212,20 @@ void update_occupancy(void)
 {
 	if(entrance_gate.access_state == access_granted)
 	{
+		if(parking_lot.cars_inside < parking_lot.max_capacity)
+		{
 		parking_lot.cars_inside++;
 		HAL_UART_Transmit(&huart2,(uint8_t*)car_entered_msg, strlen(car_entered_msg), HAL_MAX_DELAY);
-
+		}
 	}
+
 	if(exit_gate.access_state == access_granted)
 	{
+		if(parking_lot.cars_inside > 0)
+		{
 		parking_lot.cars_inside--;
 		HAL_UART_Transmit(&huart2,(uint8_t*)car_exited_msg, strlen(car_exited_msg), HAL_MAX_DELAY);
+		}
 	}
 }
 
