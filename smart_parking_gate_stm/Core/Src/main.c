@@ -62,6 +62,8 @@
 /* USER CODE END PM */
 
 /* Private variables ---------------------------------------------------------*/
+I2C_HandleTypeDef hi2c1;
+
 TIM_HandleTypeDef htim1;
 TIM_HandleTypeDef htim2;
 
@@ -91,6 +93,7 @@ char car_exited_msg[] = "A car has exited the lot\r\n";
 char lot_full_msg[] = "The parking lot is at capacity\r\n";
 char sr04_trig_msg[] = "Trigger sent\r\n";
 char distance_msg[40];
+char i2c_ready_msg[40];
 
 
 
@@ -122,6 +125,7 @@ static void MX_GPIO_Init(void);
 static void MX_USART2_UART_Init(void);
 static void MX_TIM2_Init(void);
 static void MX_TIM1_Init(void);
+static void MX_I2C1_Init(void);
 /* USER CODE BEGIN PFP */
 void get_credentials(void);
 void set_access(void);
@@ -132,6 +136,7 @@ void update_occupancy(void);
 void delay_us(uint16_t us);
 void hc_sr04_trigger(GPIO_TypeDef* gpio_port, uint16_t gpio_pin);
 void get_distance(ParkingGate* gate);
+void scan_i2c_addr(void);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -290,12 +295,31 @@ int main(void)
   MX_USART2_UART_Init();
   MX_TIM2_Init();
   MX_TIM1_Init();
+  MX_I2C1_Init();
   /* USER CODE BEGIN 2 */
 HAL_TIM_Base_Start(&htim2);
 HAL_TIM_IC_Start_IT(&htim2, TIM_CHANNEL_1);
 HAL_TIM_IC_Start_IT(&htim2, TIM_CHANNEL_2);
 HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_1);
 HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_2);
+
+void scan_i2c_addr(void)
+{
+	HAL_StatusTypeDef status;
+
+
+	for(uint16_t devaddr = 0x20 ; devaddr <= 0x27; devaddr++)
+	{
+		status = HAL_I2C_IsDeviceReady(&hi2c1, (devaddr << 1), 3,HAL_MAX_DELAY);
+			if(status == HAL_OK)
+			{
+				snprintf(i2c_ready_msg,40, "Ack at: 0x%02X\r\n", devaddr );
+				HAL_UART_Transmit(&huart2, (uint8_t*)i2c_ready_msg, strlen(i2c_ready_msg), HAL_MAX_DELAY);
+				break;
+			}
+		}
+}
+
 
 void move_gate(TIM_HandleTypeDef* htim,uint32_t channel, uint32_t ccr_value)
 {
@@ -312,7 +336,7 @@ void move_gate(TIM_HandleTypeDef* htim,uint32_t channel, uint32_t ccr_value)
   while (1)
   {
 
-
+	  scan_i2c_addr();
 	  entrance_gate.access_state = access_idle;
 	  exit_gate.access_state = access_idle;
 	  hc_sr04_trigger(ENTR_SR04_TRIG_GPIO_Port, ENTR_SR04_TRIG_Pin);
@@ -398,6 +422,40 @@ void SystemClock_Config(void)
   {
     Error_Handler();
   }
+}
+
+/**
+  * @brief I2C1 Initialization Function
+  * @param None
+  * @retval None
+  */
+static void MX_I2C1_Init(void)
+{
+
+  /* USER CODE BEGIN I2C1_Init 0 */
+
+  /* USER CODE END I2C1_Init 0 */
+
+  /* USER CODE BEGIN I2C1_Init 1 */
+
+  /* USER CODE END I2C1_Init 1 */
+  hi2c1.Instance = I2C1;
+  hi2c1.Init.ClockSpeed = 100000;
+  hi2c1.Init.DutyCycle = I2C_DUTYCYCLE_2;
+  hi2c1.Init.OwnAddress1 = 0;
+  hi2c1.Init.AddressingMode = I2C_ADDRESSINGMODE_7BIT;
+  hi2c1.Init.DualAddressMode = I2C_DUALADDRESS_DISABLE;
+  hi2c1.Init.OwnAddress2 = 0;
+  hi2c1.Init.GeneralCallMode = I2C_GENERALCALL_DISABLE;
+  hi2c1.Init.NoStretchMode = I2C_NOSTRETCH_DISABLE;
+  if (HAL_I2C_Init(&hi2c1) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  /* USER CODE BEGIN I2C1_Init 2 */
+
+  /* USER CODE END I2C1_Init 2 */
+
 }
 
 /**
