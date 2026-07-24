@@ -24,6 +24,7 @@
 #include <stdbool.h>
 #include <string.h>
 #include <stdio.h>
+#include "lcd.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -136,7 +137,6 @@ void update_occupancy(void);
 void delay_us(uint16_t us);
 void hc_sr04_trigger(GPIO_TypeDef* gpio_port, uint16_t gpio_pin);
 void get_distance(ParkingGate* gate);
-void scan_i2c_addr(void);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -303,22 +303,8 @@ HAL_TIM_IC_Start_IT(&htim2, TIM_CHANNEL_2);
 HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_1);
 HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_2);
 
-void scan_i2c_addr(void)
-{
-	HAL_StatusTypeDef status;
+//
 
-
-	for(uint16_t devaddr = 0x20 ; devaddr <= 0x27; devaddr++)
-	{
-		status = HAL_I2C_IsDeviceReady(&hi2c1, (devaddr << 1), 3,HAL_MAX_DELAY);
-			if(status == HAL_OK)
-			{
-				snprintf(i2c_ready_msg,40, "Ack at: 0x%02X\r\n", devaddr );
-				HAL_UART_Transmit(&huart2, (uint8_t*)i2c_ready_msg, strlen(i2c_ready_msg), HAL_MAX_DELAY);
-				break;
-			}
-		}
-}
 
 
 void move_gate(TIM_HandleTypeDef* htim,uint32_t channel, uint32_t ccr_value)
@@ -326,7 +312,9 @@ void move_gate(TIM_HandleTypeDef* htim,uint32_t channel, uint32_t ccr_value)
 	__HAL_TIM_SET_COMPARE(htim,channel,ccr_value);
 }
 
-
+lcd_init();
+HAL_Delay(3000);
+lcd_send_data('K');
 
 
   /* USER CODE END 2 */
@@ -336,7 +324,7 @@ void move_gate(TIM_HandleTypeDef* htim,uint32_t channel, uint32_t ccr_value)
   while (1)
   {
 
-	  scan_i2c_addr();
+
 	  entrance_gate.access_state = access_idle;
 	  exit_gate.access_state = access_idle;
 	  hc_sr04_trigger(ENTR_SR04_TRIG_GPIO_Port, ENTR_SR04_TRIG_Pin);
