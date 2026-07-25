@@ -25,6 +25,8 @@ data_t[3] = data_lower | 0x09; // set enable and rs low for lower nibble
 
 }
 
+
+
 void lcd_send_cmd(char cmd)
 {
 	char cmd_upper;
@@ -73,5 +75,13 @@ void lcd_init(void)
 	lcd_send_cmd(0x0C); //display on
 	HAL_Delay(1);
 
+}
+
+void lcd_send_string(char string[])
+{
+	for(uint8_t i = 0; string[i] != '\0'; i++)
+	{
+		lcd_send_data(string[i]);
+	}
 }
 

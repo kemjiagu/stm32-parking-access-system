@@ -314,7 +314,7 @@ void move_gate(TIM_HandleTypeDef* htim,uint32_t channel, uint32_t ccr_value)
 
 lcd_init();
 HAL_Delay(3000);
-lcd_send_data('K');
+lcd_send_string("Hi Kemji");
 
 
   /* USER CODE END 2 */
