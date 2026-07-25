@@ -1,13 +1,13 @@
 /*
- * lcd.c
+ * i2c_lcd.c
  *
  *  Created on: Jul 22, 2026
- *      Author: aguke
+ *      Author: Kemji Agu
  *
  *
  */
+#include <i2c_lcd.h>
 #include "main.h"
-#include "lcd.h"
 extern I2C_HandleTypeDef hi2c1;
 
 void lcd_send_data(char data)

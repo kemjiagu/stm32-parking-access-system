@@ -24,32 +24,15 @@
 #include <stdbool.h>
 #include <string.h>
 #include <stdio.h>
-#include "lcd.h"
+#include "i2c_lcd.h"
+#include "hc_sr04.h"
+#include "parking_types.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
 /* USER CODE BEGIN PTD */
 
-  typedef enum
-  {
-	  access_idle,
-	  access_granted,
-	  access_denied
-  }AccessState;
 
-  typedef struct
-  {
-  	AccessState access_state;
-  	bool car_detected;
-  	uint32_t sr04_distance;
-  	uint32_t edge_difference;
-  }ParkingGate;
-
-  typedef struct
-  {
-	  uint8_t cars_inside;
-	  uint8_t max_capacity;
-  }ParkingLot;
 /* USER CODE END PTD */
 
 /* Private define ------------------------------------------------------------*/
@@ -131,12 +114,9 @@ static void MX_I2C1_Init(void);
 void get_credentials(void);
 void set_access(void);
 void update_output(void);
-void detect_car(ParkingGate* gate);
 void move_gate(TIM_HandleTypeDef* htim);
 void update_occupancy(void);
-void delay_us(uint16_t us);
-void hc_sr04_trigger(GPIO_TypeDef* gpio_port, uint16_t gpio_pin);
-void get_distance(ParkingGate* gate);
+
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -186,30 +166,7 @@ void set_access(void)
 }
 
 
-void detect_car(ParkingGate* gate)
-{
-	uint8_t close_count = 0;
 
-	for(int i = 0; i < 5; i++)
-	{
-		get_distance(gate);
-		if(gate->sr04_distance < 15)
-		{
-			close_count++;
-		}
-	}
-	if(close_count >= 3)
-	{
-	gate->car_detected = true;
-		//HAL_UART_Transmit(&huart2, (uint8_t*)car_dtc_msg, strlen(car_dtc_msg), HAL_MAX_DELAY);
-	}else
-	{
-	gate->car_detected = false;
-	}
-
-
-
-}
 
 
 
@@ -236,30 +193,11 @@ void update_occupancy(void)
 
 
 
-void delay_us(uint16_t us)
-{
-	__HAL_TIM_SET_COUNTER(&htim2, 0);
-	while(__HAL_TIM_GET_COUNTER(&htim2) < us);
-}
 
-void hc_sr04_trigger(GPIO_TypeDef* gpio_port, uint16_t gpio_pin)
-{
-	HAL_GPIO_WritePin(gpio_port, gpio_pin, GPIO_PIN_RESET);
-	delay_us(2);
-	HAL_GPIO_WritePin(gpio_port, gpio_pin, GPIO_PIN_SET);
-	delay_us(10);
-	HAL_GPIO_WritePin(gpio_port, gpio_pin, GPIO_PIN_RESET);
-	//HAL_UART_Transmit(&huart2,(uint8_t*)sr04_trig_msg, strlen(sr04_trig_msg), HAL_MAX_DELAY);
-	HAL_Delay(60);
 
-}
 
-void get_distance(ParkingGate* gate)
-{
-	gate->sr04_distance = gate->edge_difference / 58;
-	snprintf(distance_msg, sizeof(distance_msg), "Distance: %lu cm\r\n", entrance_gate.sr04_distance);
-	//HAL_UART_Transmit(&huart2, (uint8_t*)distance_msg, strlen(distance_msg), HAL_MAX_DELAY);
-}
+
+
 
 /* USER CODE END 0 */
 
