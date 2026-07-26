@@ -114,7 +114,7 @@ static void MX_I2C1_Init(void);
 void get_credentials(void);
 void set_access(void);
 void update_output(void);
-void move_gate(TIM_HandleTypeDef* htim);
+void move_gate(TIM_HandleTypeDef* htim,uint32_t channel, uint32_t ccr_value);
 void update_occupancy(void);
 
 /* USER CODE END PFP */
@@ -191,11 +191,10 @@ void update_occupancy(void)
 	}
 }
 
-
-
-
-
-
+void move_gate(TIM_HandleTypeDef* htim,uint32_t channel, uint32_t ccr_value)
+{
+	__HAL_TIM_SET_COMPARE(htim,channel,ccr_value);
+}
 
 
 
@@ -245,14 +244,13 @@ HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_2);
 
 
 
-void move_gate(TIM_HandleTypeDef* htim,uint32_t channel, uint32_t ccr_value)
-{
-	__HAL_TIM_SET_COMPARE(htim,channel,ccr_value);
-}
+
 
 lcd_init();
 HAL_Delay(3000);
 lcd_send_string("Hi Kemji");
+lcd_set_cursor(2, 1);
+lcd_send_string("On line 2 now!");
 
 
   /* USER CODE END 2 */

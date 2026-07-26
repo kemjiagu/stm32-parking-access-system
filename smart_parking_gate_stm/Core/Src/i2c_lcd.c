@@ -10,7 +10,7 @@
 #include "main.h"
 extern I2C_HandleTypeDef hi2c1;
 
-void lcd_send_data(char data)
+void lcd_send_data(uint8_t data)
 {
 char data_upper;
 char data_lower;
@@ -27,7 +27,7 @@ data_t[3] = data_lower | 0x09; // set enable and rs low for lower nibble
 
 
 
-void lcd_send_cmd(char cmd)
+void lcd_send_cmd(uint8_t cmd)
 {
 	char cmd_upper;
 	char cmd_lower;
@@ -83,5 +83,26 @@ void lcd_send_string(char string[])
 	{
 		lcd_send_data(string[i]);
 	}
+}
+
+
+/*
+ * Sets the cursor position
+ * valid row positions: 1-4
+ * valid column positions: 1-20
+  */
+void lcd_set_cursor(uint8_t row, uint8_t col)
+{
+	//treat row and column as 0 based
+	if((row >= 1 && row <= 4) && (col >= 1 && col <= 20 ))
+	{
+	static const uint8_t row_offset[4] = {0x00, 0x40, 0x14, 0x54};
+
+	uint8_t full_offset = row_offset[row - 1] + (col - 1);
+	uint8_t cmd = full_offset | 0x80;
+	lcd_send_cmd(cmd);
+	}
+
+
 }
 

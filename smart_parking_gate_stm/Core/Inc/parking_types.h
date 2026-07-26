@@ -2,7 +2,7 @@
  * parking_types.h
  *
  *  Created on: Jul 25, 2026
- *      Author: aguke
+ *      Author: Kemji Agu
  */
 #include <stdbool.h>
 #include <stdint.h>
