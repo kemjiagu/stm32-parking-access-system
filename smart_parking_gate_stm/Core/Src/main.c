@@ -98,7 +98,8 @@ ParkingGate exit_gate = {
 };
 ParkingLot parking_lot = {
 		.cars_inside = 0,
-		.max_capacity = 5
+		.max_capacity = 5,
+		.lot_full = false
 };
 
 /* USER CODE END PV */
@@ -116,13 +117,15 @@ void set_access(void);
 void update_output(void);
 void move_gate(TIM_HandleTypeDef* htim,uint32_t channel, uint32_t ccr_value);
 void update_occupancy(void);
+void update_lcd(void);
+void initial_lcd_print(void);
 
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
 
-
+/* Get the user credentials*/
 void get_credentials(void)
 {
 	HAL_UART_Transmit(&huart2, (uint8_t*)&scan_prompt, strlen(scan_prompt), HAL_MAX_DELAY);
@@ -137,6 +140,10 @@ void get_credentials(void)
 		}
 }
 
+/* Set the access level
+ * Access is granted if user authentication matches
+ * Access is denied if the user has the incorrect authentication
+ * or the lot is full*/
 void set_access(void)
 {
 
@@ -147,6 +154,7 @@ void set_access(void)
 		HAL_UART_Transmit(&huart2,(uint8_t*)lot_full_msg, strlen(lot_full_msg), HAL_MAX_DELAY);
 		HAL_UART_Transmit(&huart2, (uint8_t*)&access_denied_msg, strlen(access_denied_msg), HAL_MAX_DELAY);
 		entrance_gate.access_state = access_denied;
+		parking_lot.lot_full = true;
 		return;
 	}
 	if(strcmp(user_rfid, rfid_code) == 0)
@@ -165,11 +173,9 @@ void set_access(void)
 	}
 }
 
-
-
-
-
-
+/* Update parking lot occupancy
+ * when a car is granted access and
+ * when a car exits the lot */
 void update_occupancy(void)
 {
 	if(entrance_gate.access_state == access_granted)
@@ -191,11 +197,58 @@ void update_occupancy(void)
 	}
 }
 
+//move a servo using PWM
 void move_gate(TIM_HandleTypeDef* htim,uint32_t channel, uint32_t ccr_value)
 {
 	__HAL_TIM_SET_COMPARE(htim,channel,ccr_value);
 }
 
+/*Updates the LCD when parking lot status
+ * or vehicle count changes */
+void update_lcd(void)
+{
+	char* status_msg;
+	char lot_occupancy[30];
+	static bool prev_lot_state = false;
+	static uint8_t prev_cars_amt = 0;
+
+	if(parking_lot.lot_full == true){
+		status_msg = "Status: Closed";
+	}
+	else
+	{
+		status_msg = "Status: Open";
+	}
+
+	if(parking_lot.lot_full != prev_lot_state)
+	{
+	lcd_set_cursor(1, 1);
+	lcd_send_string(status_msg);
+	prev_lot_state = parking_lot.lot_full;
+	}
+
+	snprintf(lot_occupancy, sizeof(lot_occupancy), "Occupancy: %d/%d", parking_lot.cars_inside, parking_lot.max_capacity);
+	if(parking_lot.cars_inside != prev_cars_amt)
+	{
+	lcd_set_cursor(2,1);
+	lcd_send_string(lot_occupancy);
+	prev_cars_amt = parking_lot.cars_inside;
+	}
+
+}
+
+void initial_lcd_print(void)
+{
+	char lot_occupancy[30];
+	snprintf(lot_occupancy, sizeof(lot_occupancy), "Occupancy: %d/%d", parking_lot.cars_inside, parking_lot.max_capacity);
+
+	lcd_set_cursor(1, 1);
+	lcd_send_string("Status: Open");
+
+	lcd_set_cursor(2,1);
+	lcd_send_string(lot_occupancy);
+
+}
 
 
 /* USER CODE END 0 */
@@ -240,17 +293,9 @@ HAL_TIM_IC_Start_IT(&htim2, TIM_CHANNEL_2);
 HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_1);
 HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_2);
 
-//
-
-
-
-
 
 lcd_init();
-HAL_Delay(3000);
-lcd_send_string("Hi Kemji");
-lcd_set_cursor(2, 1);
-lcd_send_string("On line 2 now!");
+initial_lcd_print();
 
 
   /* USER CODE END 2 */
@@ -280,6 +325,8 @@ lcd_send_string("On line 2 now!");
 			  }
 		  //update_outputs();
 		  update_occupancy();
+		  update_lcd();
+
 		  }
 
 		  if(exit_gate.car_detected == true)

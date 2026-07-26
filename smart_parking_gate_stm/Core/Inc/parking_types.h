@@ -29,6 +29,7 @@ typedef enum
   {
 	  uint8_t cars_inside;
 	  uint8_t max_capacity;
+	  bool lot_full;
   }ParkingLot;
 
 
