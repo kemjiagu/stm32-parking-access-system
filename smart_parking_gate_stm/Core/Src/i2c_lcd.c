@@ -53,6 +53,7 @@ void lcd_send_nibble(uint8_t nibble)
 
 }
 
+
 void lcd_init(void)
 {
 	HAL_Delay(50);
@@ -93,7 +94,7 @@ void lcd_send_string(char string[])
   */
 void lcd_set_cursor(uint8_t row, uint8_t col)
 {
-	//treat row and column as 0 based
+	//treat row and column as 1 based for simplicity
 	if((row >= 1 && row <= 4) && (col >= 1 && col <= 20 ))
 	{
 	static const uint8_t row_offset[4] = {0x00, 0x40, 0x14, 0x54};

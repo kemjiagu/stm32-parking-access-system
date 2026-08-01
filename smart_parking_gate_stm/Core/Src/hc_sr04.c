@@ -8,6 +8,7 @@
 #include "parking_types.h"
 extern TIM_HandleTypeDef htim2;
 
+
 void hc_sr04_trigger(GPIO_TypeDef* gpio_port, uint16_t gpio_pin)
 {
 	HAL_GPIO_WritePin(gpio_port, gpio_pin, GPIO_PIN_RESET);
@@ -52,6 +53,7 @@ void detect_car(ParkingGate* gate)
 
 }
 
+// microsecond delay
 void delay_us(uint16_t us)
 {
 	__HAL_TIM_SET_COUNTER(&htim2, 0);
