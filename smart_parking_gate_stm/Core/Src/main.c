@@ -309,11 +309,12 @@ HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_2);
 lcd_init();
 initial_lcd_print();
 MFRC522_Init(&rfid);
-
-/* Temporary test loop to verify version
- * first iteration may return 0x00 or 0xFF
- * but after that returns a stable 0x92 */
 MFRC522_check_version(&rfid);
+uint8_t atqa[2];
+while(1){
+MFRC522_RequestA(&rfid, atqa);
+HAL_Delay(500);
+}
 
 
 

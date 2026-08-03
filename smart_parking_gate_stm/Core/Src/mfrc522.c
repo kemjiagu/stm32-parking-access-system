@@ -8,7 +8,9 @@
 #include "main.h"
 #include "mfrc522.h"
 #include "stdio.h"
+#include <string.h>
 extern UART_HandleTypeDef huart2;
+
 
 void MFRC522_Init(MFRC522_t *reader){
 	//Hardware reset, set reset pin low then high
@@ -21,6 +23,16 @@ void MFRC522_Init(MFRC522_t *reader){
 	 (void)MFRC522_ReadReg(reader, PCD_VERSION_REG);
 	 HAL_Delay(5);
 
+	 MFRC522_WriteReg(reader, PCD_T_MODE_REG,        0x8D);
+	 MFRC522_WriteReg(reader, PCD_T_PRESCALER_REG,   0x3E);
+	 MFRC522_WriteReg(reader, PCD_T_RELOAD_HIGH_REG, 0x00);
+	 MFRC522_WriteReg(reader, PCD_T_RELOAD_LOW_REG,  0x30);
+
+	 MFRC522_WriteReg(reader, PCD_TX_ASK_REG,         0x40);
+	 MFRC522_WriteReg(reader, PCD_MODE_REG,           0x3D);
+
+	 MFRC522_RF_ON(reader);
+	 HAL_Delay(5);
 }
 
 void MFRC522_WriteReg(MFRC522_t *reader, uint8_t reg, uint8_t value) {
@@ -54,9 +66,72 @@ void MFRC522_check_version(MFRC522_t *reader)
 
 }
 
+void MFRC522_SetBitMask(MFRC522_t *reader, uint8_t reg, uint8_t mask)
+{
+    uint8_t value = MFRC522_ReadReg(reader, reg);
+    MFRC522_WriteReg(reader, reg, value | mask);
+}
 
+void MFRC522_ClearBitMask(MFRC522_t *reader, uint8_t reg, uint8_t mask)
+{
+	uint8_t value = MFRC522_ReadReg(reader, reg);
+	MFRC522_WriteReg(reader, reg, value &(~mask));
+}
 
+void MFRC522_RF_ON(MFRC522_t *reader)
+{
+	MFRC522_SetBitMask(reader, PCD_TX_CONTROL_REG, 0x03);
+}
 
+void MFRC522_RF_OFF(MFRC522_t *reader)
+{
+	MFRC522_ClearBitMask(reader, PCD_TX_CONTROL_REG, 0x03);
+}
 
+uint8_t MFRC522_RequestA(MFRC522_t *reader, uint8_t *atqa) {
+    //DEBUG_LOG("RequestA");
+    MFRC522_RF_OFF(reader); // Reset RF
+    HAL_Delay(5);  // Allow chip to stabilize
+    MFRC522_RF_ON(reader);
+    HAL_Delay(5);  // Ensure RF is ready
+    MFRC522_WriteReg(reader, PCD_FIFO_LEVEL_REG, 0x80);   // Flush FIFO
+    MFRC522_WriteReg(reader, PCD_BIT_FRAMING_REG, 0x07);  // 7 bits for REQA
+    MFRC522_WriteReg(reader, PCD_COM_IRQ_REG, 0x7F); // Clear flags
+    MFRC522_WriteReg(reader, PCD_FIFO_DATA_REG, picc_reqa);
+    HAL_Delay(2);  // Increased for counterfeit chip stability
+    MFRC522_WriteReg(reader, PCD_COMMAND_REG, pcd_transceive);
+    MFRC522_SetBitMask(reader, PCD_BIT_FRAMING_REG, 0x80);
+    // Poll for completion (25ms timeout)
+    uint32_t timeout = HAL_GetTick() + 25;
+    while (HAL_GetTick() < timeout) {
 
+        uint8_t irq_status = MFRC522_ReadReg(reader, PCD_COM_IRQ_REG);
+        if (irq_status & 0x20)
+        {  //  stream received
+        	uint8_t error = MFRC522_ReadReg(reader, PCD_ERROR_REG);
+        	    if (error != 0x00)
+        	    {
+        	    	HAL_UART_Transmit(&huart2,(uint8_t*)"Error Reg\n\r", strlen("Error Reg\n\r"), 100);
+        	        return STATUS_ERROR;
+        	    }
+
+        	    uint8_t fifo_level = MFRC522_ReadReg(reader, PCD_FIFO_LEVEL_REG);
+
+        	    if (fifo_level != 2)
+        	    {
+        	    	HAL_UART_Transmit(&huart2, (uint8_t*)"FIFO Level err\n\r", strlen("FIFO Level err\n\r"), 100);
+        	    	return STATUS_ERROR;
+
+        	    }
+
+        	    atqa[0] = MFRC522_ReadReg(reader, PCD_FIFO_DATA_REG);
+        	    atqa[1] = MFRC522_ReadReg(reader, PCD_FIFO_DATA_REG);
+        	    HAL_UART_Transmit(&huart2, (uint8_t*)"PICC detected\n\r", strlen("PICC detected\n\r"), 100);
+        	    return STATUS_OK; // PICC detected
+        }
+
+        }
+    HAL_UART_Transmit(  &huart2,  (uint8_t *)"No PICC\r\n",  strlen("No PICC\r\n"), 100);
+    return STATUS_TIMEOUT; 	//timeout
+}
 
