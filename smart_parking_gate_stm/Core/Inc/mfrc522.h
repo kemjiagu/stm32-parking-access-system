@@ -26,6 +26,7 @@ void MFRC522_RF_OFF(MFRC522_t *reader);
 void MFRC522_SetBitMask(MFRC522_t *reader, uint8_t reg, uint8_t mask);
 void MFRC522_ClearBitMask(MFRC522_t *reader, uint8_t reg, uint8_t mask);
 uint8_t MFRC522_RequestA(MFRC522_t *dev, uint8_t *atqa);
+uint8_t MFRC522_ANTICOLL(MFRC522_t *reader, uint8_t *uid);
 
 // Registers
 #define PCD_COMMAND_REG 	0x01 // starts and stops command execution
@@ -39,11 +40,11 @@ uint8_t MFRC522_RequestA(MFRC522_t *dev, uint8_t *atqa);
 #define PCD_ERROR_REG       0x06 // error bits showing the error status of the last command executed
 #define PCD_FIFO_DATA_REG 	0X09 // input and output of 64 byte FIFO buffer
 #define PCD_T_TX_MODE_REG 	0X12 // Defines the data rate during transmission.
-#define PCD_T_PRESCALER_REG   0x2b // defines settings for the internal timer
-#define PCD_T_RELOAD_HIGH_REG  0x2C //  defines the 16-bit timer reload value
-#define PCD_T_RELOAD_LOW_REG   0x2D //  defines the 16-bit timer reload value
-#define PCD_TX_ASK_REG 		0x15 // controls the setting of the transmission modulation
-#define PCD_T_MODE_REG  0x2A  // internal timer configuration
+#define PCD_T_PRESCALER_REG   	0x2b // defines settings for the internal timer
+#define PCD_T_RELOAD_HIGH_REG  	0x2C //  defines the 16-bit timer reload value
+#define PCD_T_RELOAD_LOW_REG   	0x2D //  defines the 16-bit timer reload value
+#define PCD_TX_ASK_REG 			0x15 // controls the setting of the transmission modulation
+#define PCD_T_MODE_REG  		0x2A  // internal timer configuration
 
 // Commands
 #define pcd_idle          0x00
@@ -52,6 +53,7 @@ uint8_t MFRC522_RequestA(MFRC522_t *dev, uint8_t *atqa);
 activates the receiver after transmission
 */
 #define picc_reqa  	  0x26
+#define picc_sel_cl1     0x93
 
 // Status
 #define STATUS_OK          0

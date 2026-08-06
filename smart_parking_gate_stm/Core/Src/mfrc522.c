@@ -135,3 +135,42 @@ uint8_t MFRC522_RequestA(MFRC522_t *reader, uint8_t *atqa) {
     return STATUS_TIMEOUT; 	//timeout
 }
 
+uint8_t MFRC522_ANTICOLL(MFRC522_t *reader, uint8_t *uid)
+{
+	MFRC522_WriteReg(reader, PCD_COM_IRQ_REG, 0x7F);      // Clear IRQs
+	MFRC522_WriteReg(reader, PCD_FIFO_LEVEL_REG, 0x80);   // Flush FIFO
+	MFRC522_WriteReg(reader, PCD_BIT_FRAMING_REG, 0x00);  // Full frame
+	MFRC522_WriteReg(reader, PCD_FIFO_DATA_REG, picc_sel_cl1);  // 0x93
+	MFRC522_WriteReg(reader, PCD_FIFO_DATA_REG, 0x20);    // Fixed CRC
+	HAL_Delay(2);  // Delay for stability
+	MFRC522_WriteReg(reader, PCD_COMMAND_REG, pcd_transceive);
+	MFRC522_SetBitMask(reader, PCD_BIT_FRAMING_REG, 0x80);
+
+ uint32_t timeout = HAL_GetTick() + 25;
+
+ while(HAL_GetTick() < timeout)
+ {
+	 uint8_t fifo_lvl = MFRC522_ReadReg(reader, PCD_FIFO_LEVEL_REG);
+	 if(fifo_lvl == 5)
+	 {
+		 for(uint8_t i = 0; i < 5; i++)
+		 uid[i] = MFRC522_ReadReg(reader, PCD_FIFO_DATA_REG);
+
+	 }
+
+	uint8_t bcc = uid[4];
+	uint8_t correct_bcc = (uid[0] ^ uid[1] ^ uid[2] ^ uid[3]);
+	if(bcc == correct_bcc)
+	{
+		HAL_UART_Transmit(&huart2, (uint8_t*)"BCC MATCHES\n\r", strlen("BCC MATCHES\n\r"), 100);
+		return STATUS_OK;
+	}
+
+
+}
+ HAL_UART_Transmit(&huart2, (uint8_t*)"ANTI_COLL TIMEOUT\n\r",strlen("ANTI_COLL TIMEOUT\n\r") , 100);
+ return STATUS_TIMEOUT;
+}
+
+
+

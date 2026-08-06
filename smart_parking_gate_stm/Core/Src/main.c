@@ -311,9 +311,15 @@ initial_lcd_print();
 MFRC522_Init(&rfid);
 MFRC522_check_version(&rfid);
 uint8_t atqa[2];
+uint8_t uid[5];
 while(1){
-MFRC522_RequestA(&rfid, atqa);
-HAL_Delay(500);
+
+if(MFRC522_RequestA(&rfid, atqa) == STATUS_OK)
+{
+	HAL_Delay(500);
+	MFRC522_ANTICOLL(&rfid, uid);
+}
+	HAL_Delay(100);
 }
 
 
