@@ -124,13 +124,14 @@ static void MX_TIM1_Init(void);
 static void MX_I2C1_Init(void);
 static void MX_SPI2_Init(void);
 /* USER CODE BEGIN PFP */
-void get_credentials(void);
+
 void set_access(void);
 void update_output(void);
 void move_gate(TIM_HandleTypeDef* htim,uint32_t channel, uint32_t ccr_value);
 void update_occupancy(void);
 void update_lcd(void);
 void initial_lcd_print(void);
+uint8_t check_rfid(void);
 
 /* USER CODE END PFP */
 
@@ -138,27 +139,13 @@ void initial_lcd_print(void);
 /* USER CODE BEGIN 0 */
 
 /* Get the user credentials*/
-void get_credentials(void)
-{
-	HAL_UART_Transmit(&huart2, (uint8_t*)&scan_prompt, strlen(scan_prompt), HAL_MAX_DELAY);
-	for(uint8_t i = 0;i < 8; i++ )
-		{
-			HAL_UART_Receive(&huart2,(uint8_t*)&user_rfid[i], 1, HAL_MAX_DELAY);
-			if(user_rfid[i] == '\r')
-			{
-				user_rfid[i] = '\0';
-				break;
-			}
-		}
-}
+
 
 /* Grant access if the user has correct
  * credentials, deny otherwise or if the
  * lot is full*/
 void set_access(void)
 {
-
-	get_credentials();
 
 	if(parking_lot.cars_inside >= parking_lot.max_capacity)
 	{
@@ -168,7 +155,10 @@ void set_access(void)
 		parking_lot.lot_full = true;
 		return;
 	}
-	if(strcmp(user_rfid, rfid_code) == 0)
+
+	uint8_t rfid_status = check_rfid();
+
+	if(rfid_status == STATUS_OK)
 	{
 		 entrance_gate.access_state = access_granted;
 		 HAL_UART_Transmit(&huart2, (uint8_t*)&access_granted_msg, strlen(access_granted_msg), HAL_MAX_DELAY);
@@ -261,6 +251,37 @@ void initial_lcd_print(void)
 
 }
 
+uint8_t check_rfid(void)
+{
+	uint8_t atqa[2];
+	uint8_t uid[5];
+	uint8_t authorized_uid[4] = {0xD7, 0x88, 0xD7, 0x64};
+	uint32_t timeout = HAL_GetTick() + 10000;
+
+	while(timeout > HAL_GetTick())
+	{
+		if(MFRC522_RequestA(&rfid, atqa) != STATUS_OK)
+		{
+			HAL_Delay(200);
+			continue;
+		}
+		if(MFRC522_ANTICOLL(&rfid, uid) != STATUS_OK)
+		{
+			HAL_Delay(200);
+			continue;
+		}
+		if(memcmp(uid, authorized_uid, 4) == 0)
+		{
+			return STATUS_OK;
+		}
+		else
+		{
+			return STATUS_ERROR;
+		}
+		HAL_Delay(200);
+	}
+	return STATUS_TIMEOUT;
+}
 
 /* USER CODE END 0 */
 
@@ -310,17 +331,11 @@ lcd_init();
 initial_lcd_print();
 MFRC522_Init(&rfid);
 MFRC522_check_version(&rfid);
-uint8_t atqa[2];
-uint8_t uid[5];
-while(1){
 
-if(MFRC522_RequestA(&rfid, atqa) == STATUS_OK)
-{
-	HAL_Delay(500);
-	MFRC522_ANTICOLL(&rfid, uid);
-}
-	HAL_Delay(100);
-}
+
+
+
+
 
 
 
