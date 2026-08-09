@@ -207,25 +207,8 @@ void move_gate(TIM_HandleTypeDef* htim,uint32_t channel, uint32_t ccr_value)
  * or vehicle count changes */
 void update_lcd(void)
 {
-	char* status_msg;
 	char lot_occupancy[30];
-	static bool prev_lot_state = false;
 	static uint8_t prev_cars_amt = 0;
-
-	if(parking_lot.lot_full == true){
-		status_msg = "Status: Closed";
-	}
-	else
-	{
-		status_msg = "Status: Open";
-	}
-
-	if(parking_lot.lot_full != prev_lot_state)
-	{
-	lcd_set_cursor(1, 1);
-	lcd_send_string(status_msg);
-	prev_lot_state = parking_lot.lot_full;
-	}
 
 	snprintf(lot_occupancy, sizeof(lot_occupancy), "Occupancy: %d/%d", parking_lot.cars_inside, parking_lot.max_capacity);
 	if(parking_lot.cars_inside != prev_cars_amt)
@@ -235,6 +218,50 @@ void update_lcd(void)
 	prev_cars_amt = parking_lot.cars_inside;
 	}
 
+	static AccessState prev_entr_state = access_idle;
+	if(entrance_gate.access_state != prev_entr_state)
+	{
+		if(entrance_gate.access_state == access_idle)
+		{
+			lcd_set_cursor(3, 1);
+			lcd_send_string("Entry: Idle    ");
+
+		}
+		else if(entrance_gate.access_state == access_granted)
+		{
+			lcd_set_cursor(3, 1);
+			lcd_send_string("Entry: Granted ");
+		}
+		else
+		{
+			lcd_set_cursor(3, 1);
+			lcd_send_string("Entry: Denied  ");
+		}
+		prev_entr_state = entrance_gate.access_state;
+	}
+
+	static AccessState prev_exit_state = access_idle;
+		if(exit_gate.access_state != prev_exit_state)
+		{
+			if(exit_gate.access_state == access_idle)
+			{
+				lcd_set_cursor(4, 1);
+				lcd_send_string("Exit: Idle   ");
+
+			}
+			else if(exit_gate.access_state == access_granted)
+			{
+				lcd_set_cursor(4, 1);
+				lcd_send_string("Exit: Granted  ");
+			}
+			else
+			{
+				lcd_set_cursor(4, 1);
+				lcd_send_string("Exit: Denied   ");
+			}
+			prev_exit_state = exit_gate.access_state;
+		}
+
 }
 
 /* Prints the initial state to the LCD*/
@@ -243,12 +270,17 @@ void initial_lcd_print(void)
 	char lot_occupancy[30];
 	snprintf(lot_occupancy, sizeof(lot_occupancy), "Occupancy: %d/%d", parking_lot.cars_inside, parking_lot.max_capacity);
 
-	lcd_set_cursor(1, 1);
-	lcd_send_string("Status: Open");
+	lcd_set_cursor(1, 4);
+	lcd_send_string("Parking Status");
 
 	lcd_set_cursor(2,1);
 	lcd_send_string(lot_occupancy);
 
+	lcd_set_cursor(3, 1);
+	lcd_send_string("Entry: Idle");
+
+	lcd_set_cursor(4, 1);
+	lcd_send_string("Exit: Idle");
 }
 
 uint8_t check_rfid(void)
