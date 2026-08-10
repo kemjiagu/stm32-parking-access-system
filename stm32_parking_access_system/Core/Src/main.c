@@ -219,25 +219,34 @@ void update_lcd(void)
 	}
 
 	static AccessState prev_entr_state = access_idle;
-	if(entrance_gate.access_state != prev_entr_state)
-	{
-		if(entrance_gate.access_state == access_idle)
-		{
-			lcd_set_cursor(3, 1);
-			lcd_send_string("Entry: Idle    ");
+	static bool prev_car_detected = false;
 
-		}
-		else if(entrance_gate.access_state == access_granted)
+	if( entrance_gate.access_state != prev_entr_state ||
+		entrance_gate.car_detected != prev_car_detected )
+	{
+
+		if (entrance_gate.access_state == access_granted)
 		{
-			lcd_set_cursor(3, 1);
-			lcd_send_string("Entry: Granted ");
+		    lcd_set_cursor(3, 1);
+		    lcd_send_string("Entry: Granted      ");
+		}
+		else if (entrance_gate.access_state == access_denied)
+		{
+		    lcd_set_cursor(3, 1);
+		    lcd_send_string("Entry: Denied       ");
+		}
+		else if (entrance_gate.car_detected)
+		{
+		    lcd_set_cursor(3, 1);
+		    lcd_send_string("Entry: Car Detected ");
 		}
 		else
 		{
-			lcd_set_cursor(3, 1);
-			lcd_send_string("Entry: Denied  ");
+		    lcd_set_cursor(3, 1);
+		    lcd_send_string("Entry: Idle         ");
 		}
 		prev_entr_state = entrance_gate.access_state;
+		prev_car_detected = entrance_gate.car_detected;
 	}
 
 	static AccessState prev_exit_state = access_idle;
@@ -246,18 +255,18 @@ void update_lcd(void)
 			if(exit_gate.access_state == access_idle)
 			{
 				lcd_set_cursor(4, 1);
-				lcd_send_string("Exit: Idle   ");
+				lcd_send_string("Exit: Idle         ");
 
 			}
 			else if(exit_gate.access_state == access_granted)
 			{
 				lcd_set_cursor(4, 1);
-				lcd_send_string("Exit: Granted  ");
+				lcd_send_string("Exit: Granted        ");
 			}
 			else
 			{
 				lcd_set_cursor(4, 1);
-				lcd_send_string("Exit: Denied   ");
+				lcd_send_string("Exit: Denied         ");
 			}
 			prev_exit_state = exit_gate.access_state;
 		}
@@ -389,6 +398,7 @@ MFRC522_check_version(&rfid);
 
 		  if(entrance_gate.car_detected == true)
 		  {
+		 update_lcd();
 		  HAL_UART_Transmit(&huart2, (uint8_t*)entr_dtc_msg, strlen(entr_dtc_msg), HAL_MAX_DELAY);
 		  set_access();
 			  if(entrance_gate.access_state == access_granted)
