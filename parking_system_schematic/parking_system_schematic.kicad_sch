@@ -73,7 +73,7 @@
 						(type default)
 					)
 					(fill
-						(type none)
+						(type background)
 					)
 				)
 			)
@@ -1810,7 +1810,7 @@
 						(type default)
 					)
 					(fill
-						(type none)
+						(type background)
 					)
 				)
 			)
@@ -1958,7 +1958,7 @@
 						(type default)
 					)
 					(fill
-						(type none)
+						(type background)
 					)
 				)
 			)
@@ -2106,7 +2106,7 @@
 						(type default)
 					)
 					(fill
-						(type none)
+						(type background)
 					)
 				)
 				(rectangle
@@ -2319,7 +2319,7 @@
 						(type default)
 					)
 					(fill
-						(type none)
+						(type background)
 					)
 				)
 				(rectangle
@@ -2460,7 +2460,7 @@
 						(type default)
 					)
 					(fill
-						(type none)
+						(type background)
 					)
 				)
 				(rectangle
@@ -2932,7 +2932,8 @@
 		(at 212.598 193.294 0)
 		(effects
 			(font
-				(size 1.27 1.27)
+				(size 1.524 1.524)
+				(color 255 7 0 1)
 			)
 		)
 		(uuid "9c23fe9b-b264-4992-82af-d34dc9e43fb1")
@@ -2943,26 +2944,29 @@
 		(effects
 			(font
 				(size 5.08 5.08)
+				(color 255 2 0 1)
 			)
 		)
 		(uuid "b7123330-49f3-443c-a8d0-b276299eac30")
 	)
 	(text "1.0"
 		(exclude_from_sim no)
-		(at 270.256 193.548 0)
+		(at 271.018 193.294 0)
 		(effects
 			(font
-				(size 1.27 1.27)
+				(size 1.524 1.524)
+				(color 255 0 4 1)
 			)
 		)
 		(uuid "ca69f45a-2c63-467e-a0fd-500154cc3b78")
 	)
 	(text "STM32 Parking Access System Schematic"
 		(exclude_from_sim no)
-		(at 207.518 189.738 0)
+		(at 217.932 189.738 0)
 		(effects
 			(font
-				(size 1.27 1.27)
+				(size 1.778 1.778)
+				(color 255 6 0 1)
 			)
 		)
 		(uuid "fa3cf85f-566b-4d0f-9352-d6686b702c90")
