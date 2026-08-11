@@ -1,0 +1,5 @@
+(sym_lib_table
+	(version 7)
+	(lib (name "STM32_Simplified") (type "KiCad") (uri "${KIPRJMOD}/STM32_Simplified.kicad_sym") (options "") (descr ""))
+	(lib (name "Parking_System_Symbols") (type "KiCad") (uri "${KIPRJMOD}/Parking_System_Symbols.kicad_sym") (options "") (descr ""))
+)

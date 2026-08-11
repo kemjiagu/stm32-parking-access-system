@@ -23,3 +23,10 @@ Release/
 *.tmp
 .DS_Store
 Thumbs.db
+
+# KiCad temporary/local files
+**/.history/
+*.bak
+*.kicad_prl
+*.lck
+~*.lck
