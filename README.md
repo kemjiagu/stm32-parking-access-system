@@ -1,6 +1,13 @@
 # STM32 Parking Access System
 A smart parking access system built on the STM32F446RE, featuring custom peripheral drivers for vehicle detection, RFID-based access control, automated gate operation, and real-time status updates on a 20x4 LCD.
 
+# Hardware Demonstration 
+
+
+https://github.com/user-attachments/assets/be5dce88-e633-4d11-90b2-e6cdfabbcfbe
+
+
+
 ## Schematic
 ![Parking System Schematic](assets/parking_system_schematic.svg)
 
